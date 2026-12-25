@@ -2,6 +2,13 @@ name: Semantic Release
 
 # Thin caller of the shared reusable workflow:
 #   amine2233/ci-shared/.github/workflows/semantic-release.yml
+#
+# main is a protected branch, so the default GITHUB_TOKEN (github-actions[bot])
+# cannot push the release commit/tag: it is not on the branch's bypass list and
+# cannot be added to one. RELEASE_TOKEN is a PAT/GitHub App token belonging to
+# an identity that IS on that bypass list; it is passed explicitly as GH_TOKEN
+# instead of relying on `secrets: inherit`.
+# See: https://github.com/amine2233/ci-shared#repo-setup-let-the-release-push-to-a-protected-main
 
 on:
   workflow_dispatch:
@@ -24,4 +31,5 @@ jobs:
     uses: amine2233/ci-shared/.github/workflows/semantic-release.yml@1.3.2
     with:
       release-args: ${{ inputs.dry_run && '--dry-run --write-change-log' || '--write-change-log' }}
-    secrets: inherit
+    secrets:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
