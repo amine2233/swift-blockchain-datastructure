@@ -42,3 +42,11 @@ extension Block: CustomStringConvertible {
         "Block(index: \(index), hash: \(hash), previousHash: \(previousHash))"
     }
 }
+
+extension Block: Identifiable {
+    /// A block's ``hash`` is unique within a valid ``Blockchain``, so it doubles as a stable
+    /// identity for SwiftUI's `List`/`ForEach(_:)`, which need one without an explicit `id:`.
+    public var id: String {
+        hash
+    }
+}

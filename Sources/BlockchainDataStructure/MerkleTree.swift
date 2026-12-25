@@ -25,14 +25,36 @@ public struct MerkleTree<Element: Codable & Sendable & Hashable>: Sendable {
     /// The hex-encoded root hash committing to every leaf.
     public let root: String
 
+    /// The tree's full shape, from the root down to each leaf.
+    ///
+    /// `MerkleNode.children` is `nil` for a leaf and a non-`nil` array for every internal node,
+    /// matching the contract SwiftUI's `List(_:children:)` and `OutlineGroup` expect to decide
+    /// which rows can be disclosed:
+    ///
+    /// ```swift
+    /// List(tree.rootNode, children: \.children) { node in
+    ///     Text(node.hash)
+    /// }
+    /// ```
+    public let rootNode: MerkleNode
+
     /// Builds a tree over `elements`. Throws if any element fails to encode.
     public init(elements: [Element]) throws {
         guard !elements.isEmpty else {
             throw BlockchainError.emptyMerkleTree
         }
 
-        self.leafHashes = try elements.map(Self.leafHash(of:))
-        self.root = Self.computeRoot(from: leafHashes)
+        let leafNodes = try elements.enumerated().map { index, element in
+            try MerkleNode(
+                hash: Self.leafHash(of: element),
+                leafRange: index ..< (index + 1),
+                children: nil
+            )
+        }
+
+        self.leafHashes = leafNodes.map(\.hash)
+        self.rootNode = Self.combine(leafNodes)
+        self.root = rootNode.hash
     }
 
     /// Builds an inclusion proof for the element at `index`. Throws if `index` is out of range.
@@ -90,16 +112,65 @@ public struct MerkleTree<Element: Codable & Sendable & Hashable>: Sendable {
         return result
     }
 
-    private static func computeRoot(from leafHashes: [String]) -> String {
-        var level = leafHashes
+    /// Folds `nodes` up to a single root, pairing adjacent nodes at every level and carrying an
+    /// odd node forward unchanged (never duplicated) until it finds a partner. Produces the same
+    /// hashes as ``nextLevel(from:)``, but keeps every intermediate node for ``rootNode``.
+    private static func combine(_ nodes: [MerkleNode]) -> MerkleNode {
+        var level = nodes
         while level.count > 1 {
-            level = nextLevel(from: level)
+            var nextLevel: [MerkleNode] = []
+            nextLevel.reserveCapacity((level.count + 1) / 2)
+            var index = 0
+            while index < level.count {
+                if index + 1 < level.count {
+                    let left = level[index]
+                    let right = level[index + 1]
+                    nextLevel.append(
+                        MerkleNode(
+                            hash: nodeHash(left: left.hash, right: right.hash),
+                            leafRange: left.leafRange.lowerBound ..< right.leafRange.upperBound,
+                            children: [left, right]
+                        )
+                    )
+                } else {
+                    nextLevel.append(level[index])
+                }
+                index += 2
+            }
+            level = nextLevel
         }
         return level[0]
     }
 }
 
 extension MerkleTree {
+    /// One node of a ``MerkleTree``'s shape, from the root down to each leaf.
+    ///
+    /// `children` is `nil` for a leaf and a 2-element array for every internal node (an odd node
+    /// carried up unchanged is never re-wrapped, so every node with children has exactly two).
+    /// `id` is the range of leaf positions the node spans, which is unique for every node in a
+    /// given tree.
+    public struct MerkleNode: Sendable, Equatable, Hashable {
+        /// The node's hex-encoded hash: a leaf hash, or the hash of its two children.
+        public let hash: String
+
+        /// The span of leaf positions this node covers, used as ``id``.
+        public let leafRange: Range<Int>
+
+        /// `nil` for a leaf; the node's two children otherwise.
+        public let children: [MerkleNode]?
+
+        /// Whether this node is a leaf (has no children).
+        public var isLeaf: Bool {
+            children == nil
+        }
+
+        /// The element's position among the tree's leaves, or `nil` for an internal node.
+        public var leafIndex: Int? {
+            isLeaf ? leafRange.lowerBound : nil
+        }
+    }
+
     /// Proves that a leaf hash is included in a ``MerkleTree``'s root, without needing the full
     /// list of elements.
     public struct MerkleProof: Sendable, Equatable {
@@ -131,5 +202,13 @@ extension MerkleTree {
     public enum Side: Sendable, Equatable {
         case left
         case right
+    }
+}
+
+extension MerkleTree.MerkleNode: Identifiable {
+    /// The range of leaf positions a node spans is unique within its tree, so it doubles as a
+    /// stable identity for SwiftUI's `List(_:children:)` and `OutlineGroup`.
+    public var id: Range<Int> {
+        leafRange
     }
 }

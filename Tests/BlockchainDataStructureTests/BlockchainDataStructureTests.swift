@@ -56,6 +56,15 @@ struct BlockTests {
 
         #expect(original.hash != tampered.hash)
     }
+
+    @Test("uses its hash as its Identifiable id")
+    func identifiableIdIsHash() throws {
+        let block = try Block(
+            index: 0, payload: "genesis", previousHash: Block<String>.genesisPreviousHash
+        )
+
+        #expect(block.id == block.hash)
+    }
 }
 
 @Suite("Blockchain")

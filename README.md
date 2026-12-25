@@ -60,6 +60,32 @@ standard sequence/collection algorithms (`map`, `prefix`, `first`, `last`, …) 
 See `Sources/Examples` for a cross-platform JSON persistence example, and
 `Sources/SwiftDataExample` (Apple platforms only) for a SwiftData-backed example.
 
+## SwiftUI
+
+`Block` conforms to `Identifiable` (its `id` is its `hash`), and `Blockchain` is a
+`RandomAccessCollection` of `Block`, so a chain drops straight into `List`/`ForEach` with no
+`id:` argument:
+
+```swift
+List(chain) { block in
+    Text(block.description)
+}
+```
+
+`MerkleTree.MerkleNode` also conforms to `Identifiable` (its `id` is the range of leaf positions
+it spans) and exposes `children: [MerkleNode]?` — `nil` for a leaf, non-`nil` for every internal
+node — matching the shape `List(_:children:)` and `OutlineGroup` expect for a disclosable tree:
+
+```swift
+List(tree.rootNode, children: \.children) { node in
+    Text(node.hash)
+}
+```
+
+Both types stay plain Swift (`Identifiable` is a standard library protocol), so
+`BlockchainDataStructure` remains Linux/Vapor-compatible even though these conformances are
+primarily there for SwiftUI.
+
 ## Concurrency
 
 `Blockchain` and `Block` are plain value types, not actors: like `Array`, a single instance

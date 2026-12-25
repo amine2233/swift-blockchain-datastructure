@@ -99,4 +99,66 @@ struct MerkleTreeTests {
             try tree.proof(forLeafAt: 3)
         }
     }
+
+    @Test("a single-element tree's root node is a leaf with no children")
+    func singleElementRootNodeIsALeaf() throws {
+        let tree = try MerkleTree(elements: ["only"])
+
+        #expect(tree.rootNode.isLeaf)
+        #expect(tree.rootNode.children == nil)
+        #expect(tree.rootNode.leafIndex == 0)
+        #expect(tree.rootNode.hash == tree.root)
+    }
+
+    @Test("the root node's hash matches the flat root, and leaves cover every element in order")
+    func rootNodeMatchesFlatRootAndLeafOrder() throws {
+        let elements = ["a", "b", "c", "d", "e"]
+        let tree = try MerkleTree(elements: elements)
+
+        #expect(tree.rootNode.hash == tree.root)
+        #expect(tree.rootNode.leafRange == 0 ..< elements.count)
+
+        var collectedLeaves: [MerkleTree<String>.MerkleNode] = []
+        func collectLeaves(_ node: MerkleTree<String>.MerkleNode) {
+            guard let children = node.children else {
+                collectedLeaves.append(node)
+                return
+            }
+
+            for child in children {
+                collectLeaves(child)
+            }
+        }
+        collectLeaves(tree.rootNode)
+
+        #expect(collectedLeaves.map(\.hash) == tree.leafHashes)
+        #expect(collectedLeaves.map(\.leafIndex) == elements.indices.map { $0 })
+    }
+
+    @Test("every internal node has exactly two children, and every node has a unique id")
+    func everyInternalNodeHasTwoChildren() throws {
+        let tree = try MerkleTree(elements: ["a", "b", "c", "d", "e", "f", "g"])
+
+        var allNodes: [MerkleTree<String>.MerkleNode] = []
+        func visit(_ node: MerkleTree<String>.MerkleNode) {
+            allNodes.append(node)
+            node.children?.forEach(visit)
+        }
+        visit(tree.rootNode)
+
+        for node in allNodes where !node.isLeaf {
+            #expect(node.children?.count == 2)
+        }
+
+        let ids = Set(allNodes.map(\.id))
+        #expect(ids.count == allNodes.count)
+    }
+
+    @Test("MerkleNode is Hashable, so equal nodes dedupe in a Set")
+    func nodeIsHashable() throws {
+        let tree = try MerkleTree(elements: ["a", "b"])
+        let nodeSet: Set<MerkleTree<String>.MerkleNode> = [tree.rootNode, tree.rootNode]
+
+        #expect(nodeSet.count == 1)
+    }
 }
