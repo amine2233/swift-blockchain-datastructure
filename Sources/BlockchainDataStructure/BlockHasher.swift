@@ -8,27 +8,27 @@ import Foundation
 /// module builds and behaves identically on Linux, which matters for server-side Swift
 /// frameworks such as Vapor.
 enum BlockHasher {
-  private struct Input<Payload: Codable & Hashable>: Codable {
-    let index: Int
-    let timestamp: Date
-    let payload: Payload
-    let previousHash: String
-  }
+    private struct Input<Payload: Codable & Hashable>: Codable {
+        let index: Int
+        let timestamp: Date
+        let payload: Payload
+        let previousHash: String
+    }
 
-  static func hash<Payload: Codable & Hashable>(
-    index: Int,
-    timestamp: Date,
-    payload: Payload,
-    previousHash: String
-  ) throws -> String {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys]
+    static func hash<Payload: Codable & Hashable>(
+        index: Int,
+        timestamp: Date,
+        payload: Payload,
+        previousHash: String
+    ) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
 
-    let input = Input(
-      index: index, timestamp: timestamp, payload: payload, previousHash: previousHash
-    )
-    let data = try encoder.encode(input)
-    let digest = SHA256.hash(data: data)
-    return HexEncoding.string(from: digest)
-  }
+        let input = Input(
+            index: index, timestamp: timestamp, payload: payload, previousHash: previousHash
+        )
+        let data = try encoder.encode(input)
+        let digest = SHA256.hash(data: data)
+        return HexEncoding.string(from: digest)
+    }
 }
