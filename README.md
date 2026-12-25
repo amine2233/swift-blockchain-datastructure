@@ -53,7 +53,8 @@ standard sequence/collection algorithms (`map`, `prefix`, `first`, `last`, …) 
   without storing them all in the block itself. Leaf and internal node hashes are
   domain-separated ([RFC 6962](https://www.rfc-editor.org/rfc/rfc6962)-style), and an odd node at
   any level is carried up rather than duplicated, closing the forgery described in
-  [CVE-2012-2459](https://nvd.nist.gov/vuln/detail/CVE-2012-2459).
+  [CVE-2012-2459](https://nvd.nist.gov/vuln/detail/CVE-2012-2459). Conforms to
+  `RandomAccessCollection` over its leaves, same as `Blockchain` does over its blocks.
 - **`BlockchainError`**: the single error type for both `Blockchain` and `MerkleTree`, with a
   human-readable `description` for each case.
 
@@ -62,9 +63,9 @@ See `Sources/Examples` for a cross-platform JSON persistence example, and
 
 ## SwiftUI
 
-`Block` conforms to `Identifiable` (its `id` is its `hash`), and `Blockchain` is a
-`RandomAccessCollection` of `Block`, so a chain drops straight into `List`/`ForEach` with no
-`id:` argument:
+`Block` conforms to `Identifiable` (its `id` is its `hash`), and `Blockchain` and `MerkleTree`
+are both `RandomAccessCollection`s (of `Block` and of leaf `MerkleNode`, respectively), so either
+drops straight into `List`/`ForEach` with no `id:` argument:
 
 ```swift
 List(chain) { block in

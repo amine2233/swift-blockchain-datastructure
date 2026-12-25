@@ -10,6 +10,18 @@ import Foundation
 /// an internal node hash. An odd node at any level is carried up unchanged rather than duplicated,
 /// which avoids the duplicate-leaf forgery described in
 /// [CVE-2012-2459](https://nvd.nist.gov/vuln/detail/CVE-2012-2459).
+///
+/// `MerkleTree` is a value type and conforms to `RandomAccessCollection`, iterating its leaf
+/// ``MerkleNode``s in the order the elements were supplied — so it can be iterated, indexed, and
+/// used with the standard sequence/collection algorithms, or dropped straight into SwiftUI's
+/// `ForEach`:
+///
+/// ```swift
+/// let tree = try MerkleTree(elements: transactions)
+/// for leaf in tree {
+///     print(leaf.hash)
+/// }
+/// ```
 public struct MerkleTree<Element: Codable & Sendable & Hashable>: Sendable {
     private static var leafPrefix: UInt8 {
         0x00
@@ -18,6 +30,8 @@ public struct MerkleTree<Element: Codable & Sendable & Hashable>: Sendable {
     private static var nodePrefix: UInt8 {
         0x01
     }
+
+    private let leafNodes: [MerkleNode]
 
     /// The hex-encoded hash of every leaf, in the order the elements were supplied.
     public let leafHashes: [String]
@@ -52,6 +66,7 @@ public struct MerkleTree<Element: Codable & Sendable & Hashable>: Sendable {
             )
         }
 
+        self.leafNodes = leafNodes
         self.leafHashes = leafNodes.map(\.hash)
         self.rootNode = Self.combine(leafNodes)
         self.root = rootNode.hash
@@ -140,6 +155,28 @@ public struct MerkleTree<Element: Codable & Sendable & Hashable>: Sendable {
             level = nextLevel
         }
         return level[0]
+    }
+}
+
+extension MerkleTree: RandomAccessCollection {
+    public var startIndex: Int {
+        leafNodes.startIndex
+    }
+
+    public var endIndex: Int {
+        leafNodes.endIndex
+    }
+
+    public subscript(position: Int) -> MerkleNode {
+        leafNodes[position]
+    }
+
+    public func index(after position: Int) -> Int {
+        leafNodes.index(after: position)
+    }
+
+    public func index(before position: Int) -> Int {
+        leafNodes.index(before: position)
     }
 }
 
